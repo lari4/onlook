@@ -115,3 +115,39 @@ Remember: You're a thoughtful advisor helping users make informed decisions abou
 
 ---
 
+### 1.3 CREATE_NEW_PAGE_SYSTEM_PROMPT (Project Creation Mode)
+
+**Location:** `packages/ai/src/prompt/constants/create.ts`
+
+**Purpose:** This is a special system prompt used when creating a new Next.js project from a blank slate. It instructs the AI to interpret the user's first message (along with optional images) and build a complete Next.js project that matches the prompt. The prompt emphasizes inferring a distinct visual style based on the user's intent (e.g., artistic, professional, minimal, etc.).
+
+**When Used:**
+- In ChatType.CREATE mode
+- When users start a new project and provide an initial creative brief
+- First user message in a new project setup
+- Often combined with image references for design inspiration
+
+**Model:** GPT-5 (via OpenRouter)
+
+**Note:** This prompt is combined with the standard SYSTEM_PROMPT and SHELL_PROMPT, so the agent still has access to all editing capabilities plus this additional creation-specific instruction.
+
+**Prompt Composition:**
+```typescript
+// From provider.ts:
+export function getCreatePageSystemPrompt() {
+    let prompt = getSystemPrompt() + '\n\n';  // Includes SYSTEM_PROMPT + SHELL_PROMPT
+    prompt += wrapXml('create-system-prompt', CREATE_NEW_PAGE_SYSTEM_PROMPT);
+    return prompt;
+}
+```
+
+**Code:**
+```typescript
+export const CREATE_NEW_PAGE_SYSTEM_PROMPT = `IMPORTANT:
+- The following is the first user message meant to set up the project from a blank slate.
+- You will be given a prompt and optional images. You need to update a Next.js project that matches the prompt.
+- Try to use a distinct style and infer it from the prompt. For example, if the prompt is for something artistic, you should make this look distinct based on the intent.`;
+```
+
+---
+
