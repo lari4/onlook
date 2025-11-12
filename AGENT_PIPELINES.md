@@ -442,3 +442,316 @@ User Question/Request
 
 ---
 
+## Pipeline #4: SUGGESTION Pipeline (Design Improvement Generator)
+
+**Entry Point:** Suggestion generation API endpoint
+
+**Purpose:** Analyze conversation history and current project state to generate intelligent next-step suggestions for iterative design improvement.
+
+**Model:** Typically Claude Sonnet 4.5 (model may vary)
+
+**System Prompt:**
+```
+<role>
+  [SUGGESTION_SYSTEM_PROMPT - Web designer/UX specialist instructions]
+</role>
+```
+
+**Context Flow:**
+
+```
+Conversation History + Current Project State
+       ↓
+   ┌──────────────────────────────────────┐
+   │ Context Analysis:                    │
+   │                                       │
+   │ • Review user's original vision      │
+   │ • Identify implemented features      │
+   │ • Detect missing elements            │
+   │ • Assess current design quality      │
+   │ • Consider natural progression       │
+   └──────────────────────────────────────┘
+       ↓
+[Stream to LLM with SUGGESTION_SYSTEM_PROMPT]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ AI Processing:                       │
+   │                                       │
+   │ Quality Criteria:                     │
+   │  • Natural next steps                │
+   │  • Specific and actionable           │
+   │  • High-impact improvements          │
+   │  • Mobile responsiveness             │
+   │  • Accessibility considerations      │
+   │  • User experience focus             │
+   │                                       │
+   │ Output: 3-5 Suggestions               │
+   └──────────────────────────────────────┘
+       ↓
+[Return Structured Suggestions]
+```
+
+**Typical Suggestions:**
+
+1. "Add a loading state to the submit button for better user feedback"
+2. "Implement responsive breakpoints for mobile devices"
+3. "Add error handling with user-friendly messages"
+4. "Improve accessibility with ARIA labels and keyboard navigation"
+5. "Add animations for smoother transitions between states"
+
+**Use Case:**
+- User clicks "Suggest improvements" button
+- System analyzes what's been built so far
+- AI generates contextual next steps
+- User can click a suggestion to execute it in EDIT mode
+
+---
+
+## Pipeline #5: SUMMARY Pipeline (Conversation Summarization)
+
+**Entry Point:** Summary generation for conversation history
+
+**Purpose:** Create concise historical records of conversations to preserve context while reducing token usage in long conversations.
+
+**Model:** Typically a smaller/faster model (Claude Haiku or GPT-5 Mini)
+
+**System Prompt:**
+```
+<summary-rules>
+  [SUMMARY_PROMPTS.rules - FORBIDDEN from providing help/code]
+</summary-rules>
+
+<summary-guidelines>
+  [SUMMARY_PROMPTS.guidelines - What to preserve]
+</summary-guidelines>
+
+<summary-format>
+  [SUMMARY_PROMPTS.format - Required output structure]
+</summary-format>
+
+<summary-reminder>
+  [SUMMARY_PROMPTS.reminder - Passive observer role]
+</summary-reminder>
+
+<example-summary-output>
+  [SUMMARY_PROMPTS.summary - Example output]
+</example-summary-output>
+```
+
+**Context Flow:**
+
+```
+Long Conversation History
+       ↓
+[Trigger: Conversation exceeds threshold]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ Extract Conversation Data:           │
+   │  • All messages                       │
+   │  • File paths discussed               │
+   │  • Code changes made                  │
+   │  • User preferences expressed        │
+   │  • Pending issues                     │
+   └──────────────────────────────────────┘
+       ↓
+[Send to LLM in SUMMARY_MODE]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ AI Processing (Passive Observer):    │
+   │                                       │
+   │ CRITICAL: AI is FORBIDDEN from:       │
+   │  • Providing code changes            │
+   │  • Offering suggestions              │
+   │  • Responding to requests            │
+   │  • Taking any actions                │
+   │                                       │
+   │ AI ONLY creates historical record:   │
+   │  • Files Discussed                    │
+   │  • Project Context                    │
+   │  • Implementation Details            │
+   │  • User Preferences                   │
+   │  • Current Status                     │
+   └──────────────────────────────────────┘
+       ↓
+[Return Structured Summary]
+       ↓
+[Replace old messages with summary in context]
+```
+
+**Output Format:**
+
+```markdown
+Files Discussed:
+- /src/components/Header.tsx
+- /src/hooks/useAuth.ts
+- /src/app/layout.tsx
+
+Project Context:
+- Building e-commerce site with Next.js App Router
+- Implementing custom authentication system
+- Using Tailwind CSS with dark mode support
+
+Implementation Details:
+- Set up protected routes with middleware
+- Created custom useAuth hook with React Context
+- Implemented JWT token refresh mechanism
+- Added dark mode toggle with localStorage persistence
+
+User Preferences:
+- Prefers functional components with hooks
+- Uses TypeScript with strict mode
+- Follows Airbnb style guide
+- Wants comprehensive error handling
+
+Current Status:
+- Auth system is working
+- Need to add password reset functionality
+- Planning to implement OAuth providers next
+```
+
+**Use Case:**
+- Conversation reaches 50+ messages
+- Token usage becoming expensive
+- System triggers summarization
+- Old messages replaced with summary
+- New messages continue with preserved context
+
+---
+
+## Tool Categories Summary
+
+### Read-Only Tools (12 tools - available in all modes)
+
+**File Operations:**
+- `list_files` - List directory contents
+- `read_file` - Read file with line numbers
+- `glob` - Pattern-based file search (e.g., `**/*.tsx`)
+- `grep` - Search code with regex patterns
+
+**Project Information:**
+- `list_branches` - List Git branches
+- `read_style_guide` - Get project style guide
+- `onlook_instructions` - Get Onlook UI feature guide
+
+**External Resources:**
+- `scrape_url` - Fetch and parse web pages
+- `web_search` - Search the internet
+
+**Validation:**
+- `typecheck` - Run TypeScript compiler checks
+- `check_errors` - Check for project errors
+
+**Bash:**
+- `bash_read` - Execute read-only bash commands
+
+### Edit Tools (8 tools - available only in EDIT/CREATE/FIX modes)
+
+**File Editing:**
+- `search_replace_edit` - Edit single file with search/replace
+- `search_replace_multi_edit` - Edit multiple files at once
+- `fuzzy_edit_file` - Fuzzy matching edits
+- `write_file` - Create or overwrite files
+
+**Asset Management:**
+- `upload_image` - Upload images to project
+
+**System Operations:**
+- `bash_edit` - Execute bash commands with side effects
+- `terminal_command` - Run terminal commands
+- `sandbox` - Sandbox environment operations
+
+---
+
+## Pipeline Configuration Matrix
+
+| Pipeline | Model | System Prompts | Tools | Use Case |
+|----------|-------|---------------|-------|----------|
+| EDIT | Claude Sonnet 4.5 | SYSTEM + SHELL | All 20 | Active development |
+| CREATE | GPT-5 | SYSTEM + SHELL + CREATE | All 20 | New project creation |
+| ASK | Claude Sonnet 4.5 | ASK_MODE | Read-only 12 | Consultation/guidance |
+| SUGGESTION | Claude Sonnet 4.5 | SUGGESTION | N/A | Next-step recommendations |
+| SUMMARY | Claude Haiku/GPT Mini | SUMMARY (5 parts) | N/A | Context compression |
+
+---
+
+## Advanced Features
+
+### Prompt Caching (Anthropic Models)
+
+For Claude models (Sonnet 4.5, Haiku), Onlook uses ephemeral prompt caching to reduce latency and costs:
+
+```typescript
+providerOptions = {
+    anthropic: {
+        cacheControl: { type: 'ephemeral' }
+    }
+}
+```
+
+This caches:
+- System prompts
+- Large file contexts
+- Conversation history
+
+Benefits:
+- Faster response times
+- Lower API costs
+- Better user experience
+
+### Multi-Step Tool Execution
+
+The agent can make up to **20 sequential tool calls** in a single response:
+
+```
+User Request
+    ↓
+AI uses read_file (step 1)
+    ↓
+AI uses grep to search (step 2)
+    ↓
+AI uses search_replace_edit (step 3)
+    ↓
+AI uses typecheck to verify (step 4)
+    ↓
+... up to step 20
+    ↓
+Final Response
+```
+
+This enables complex workflows like:
+1. Read existing code
+2. Search for related files
+3. Make multiple edits
+4. Run type checking
+5. Fix any errors
+6. Verify changes
+7. Return results
+
+### Error Recovery
+
+If a tool call fails:
+1. Error is caught by `repairToolCall()`
+2. GPT-5 Nano generates fixed parameters
+3. Tool is retried with correct inputs
+4. Process continues or reports failure
+
+This makes the system resilient to:
+- Schema validation errors
+- Invalid file paths
+- Malformed arguments
+- Type mismatches
+
+---
+
+## Conclusion
+
+The Onlook AI system uses a sophisticated pipeline architecture that adapts to different user needs:
+
+- **EDIT mode** for active development with full tool access
+- **CREATE mode** for greenfield projects with creative interpretation
+- **ASK mode** for learning and consultation without code changes
+- **SUGGESTION mode** for contextual improvement recommendations
+- **SUMMARY mode** for efficient context management
+
+Each pipeline is optimized with the right model, prompts, and tools for its specific purpose, creating a versatile and powerful development assistant.
+
