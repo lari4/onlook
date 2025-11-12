@@ -1,0 +1,205 @@
+# Onlook AI Agent Pipelines Documentation
+
+This document describes all agent pipelines in the Onlook application, showing how prompts are combined, what data flows through them, and which tools are available at each stage.
+
+**Related:** See `PROMPTS_DOCUMENTATION.md` for detailed prompt documentation.
+
+---
+
+## Overview
+
+The Onlook AI system uses different pipelines depending on the `ChatType`:
+
+- **EDIT Mode** - Active code editing and modifications
+- **CREATE Mode** - New project creation from blank slate
+- **ASK Mode** - Consultation and guidance without code changes
+- **SUGGESTION Mode** - Design improvement suggestions
+- **SUMMARY Mode** - Conversation history summarization
+
+Each pipeline configures the AI with specific:
+- System prompts
+- Available tools
+- LLM model
+- Context data
+
+---
+
+## Pipeline #1: EDIT Mode (Default Development Pipeline)
+
+**Entry Point:** `createRootAgentStream()` with `ChatType.EDIT`
+
+**Purpose:** Active code editing, bug fixing, feature development, and general development tasks.
+
+**Model:** Claude Sonnet 4.5 (via OpenRouter)
+
+**System Prompt Composition:**
+```
+<role>
+  [SYSTEM_PROMPT - React/Next.js design-engineer instructions]
+</role>
+
+<shell>
+  [SHELL_PROMPT - Bun package manager guidelines]
+</shell>
+```
+
+**Available Tools (20 total):**
+
+*Read-only tools:*
+- `list_files` - List files in directory
+- `read_file` - Read file contents
+- `bash_read` - Read-only bash commands
+- `onlook_instructions` - Get Onlook feature documentation
+- `read_style_guide` - Read project style guide
+- `list_branches` - List Git branches
+- `scrape_url` - Scrape web URLs for content
+- `web_search` - Search the web
+- `glob` - Pattern-based file search
+- `grep` - Code search with regex
+- `typecheck` - Run TypeScript type checking
+- `check_errors` - Check for project errors
+
+*Edit tools (additional):*
+- `search_replace_edit` - Edit files with search/replace
+- `search_replace_multi_edit` - Multi-file search/replace edits
+- `fuzzy_edit_file` - Fuzzy matching file edits
+- `write_file` - Write/create new files
+- `bash_edit` - Execute bash commands
+- `sandbox` - Sandbox environment operations
+- `terminal_command` - Run terminal commands
+- `upload_image` - Upload images to project
+
+**Context Flow:**
+
+```
+User Message Input
+       ↓
+[Context Hydration - getHydratedUserMessage()]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ Filter & Organize Contexts:          │
+   │  • Files (FileContext)                │
+   │  • Highlights (HighlightContext)      │
+   │  • Errors (ErrorContext)              │
+   │  • Agent Rules (AgentRuleContext)     │
+   │  • Branches (BranchContext)           │
+   │  • Images (ImageContext)              │
+   └──────────────────────────────────────┘
+       ↓
+   ┌──────────────────────────────────────┐
+   │ Build User Message Structure:        │
+   │                                       │
+   │ <truncated-context> OR <context>     │
+   │   [Files with highlights]            │
+   │ </context>                            │
+   │                                       │
+   │ <errors>                              │
+   │   [Error contexts with debugging]    │
+   │ </errors>                             │
+   │                                       │
+   │ <agent-rules>                         │
+   │   [User project rules]                │
+   │ </agent-rules>                        │
+   │                                       │
+   │ <branches>                            │
+   │   [Active branch IDs]                 │
+   │ </branches>                           │
+   │                                       │
+   │ <local-images>                        │
+   │   [Existing project images]          │
+   │ </local-images>                       │
+   │                                       │
+   │ <available-images>                    │
+   │   [New images to upload]             │
+   │ </available-images>                   │
+   │                                       │
+   │ <instruction>                         │
+   │   [User's text message]              │
+   │ </instruction>                        │
+   │                                       │
+   │ + File attachments for images        │
+   └──────────────────────────────────────┘
+       ↓
+[Stream to Claude Sonnet 4.5]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ AI Processing with Tools:            │
+   │  • Reads files (read_file)           │
+   │  • Searches code (grep, glob)        │
+   │  • Makes edits (search_replace_edit) │
+   │  • Runs commands (terminal_command)  │
+   │  • Checks types (typecheck)          │
+   │  • Uploads images (upload_image)     │
+   │  • etc.                               │
+   │                                       │
+   │ Max 20 tool call steps               │
+   └──────────────────────────────────────┘
+       ↓
+[Tool Call Error?] ──Yes──> [Tool Repair Pipeline]
+       ↓ No
+[Stream Response to User]
+```
+
+**Tool Repair Mechanism:**
+
+If a tool call fails due to invalid parameters:
+
+```
+Tool Call Error
+       ↓
+[repairToolCall() function]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ Use GPT-5 Nano to fix parameters:    │
+   │                                       │
+   │ Prompt:                               │
+   │ "The model tried to call tool X      │
+   │  with arguments: [invalid args]      │
+   │                                       │
+   │  The tool accepts schema: [schema]   │
+   │                                       │
+   │  Please fix the inputs."             │
+   └──────────────────────────────────────┘
+       ↓
+[Generate fixed parameters with schema validation]
+       ↓
+[Retry tool call with repaired parameters]
+```
+
+**Typical Flow Example:**
+
+1. **User:** "Add a dark mode toggle to the header"
+   - Attaches: `components/Header.tsx` (FileContext)
+
+2. **System builds message:**
+   ```xml
+   <context>
+     <file>
+       <path>components/Header.tsx</path>
+       <branch>id: "main"</branch>
+       ```tsx
+       [file content]
+       ```
+     </file>
+   </context>
+
+   <instruction>
+     Add a dark mode toggle to the header
+   </instruction>
+   ```
+
+3. **AI Response Flow:**
+   - Uses `read_file` to check related files
+   - Uses `grep` to find theme-related code
+   - Uses `search_replace_edit` to modify Header.tsx
+   - Uses `write_file` to create new theme hook
+   - Uses `terminal_command` to install dependencies (if needed)
+   - Uses `typecheck` to verify changes
+
+4. **User receives:**
+   - Explanation of changes
+   - Modified files
+   - Shell commands to run (if any)
+
+---
+
