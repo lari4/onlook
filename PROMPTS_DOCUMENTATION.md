@@ -458,3 +458,217 @@ export const SUMMARY_PROMPTS = {
 
 ---
 
+## 4. Context Classes
+
+Context classes are responsible for formatting different types of data that get injected into user messages. These contexts are wrapped in XML tags and added to the user's message before being sent to the AI model.
+
+**Location:** `packages/ai/src/contexts/classes/`
+
+**Core Concept:** When a user sends a message, various types of context (files, errors, images, etc.) are attached to it. Each context type has a corresponding class that formats the data into a structured prompt that the AI can understand.
+
+### 4.1 FileContext
+
+**Location:** `packages/ai/src/contexts/classes/file.ts`
+
+**Purpose:** Formats file content for inclusion in AI prompts. Files are displayed with their path, branch ID, and content in code fences with syntax highlighting.
+
+**When Used:**
+- When users add files to the chat
+- When AI needs to see code files to make edits
+- Automatically includes related highlights for the file
+
+**XML Structure:**
+```xml
+<context>
+  <file> or <file-1>, <file-2>, etc.
+    <path>/path/to/file.tsx</path>
+    <branch>id: "branch-123"</branch>
+    ```tsx
+    [file content]
+    ```
+    [optional highlights]
+  </file>
+</context>
+```
+
+**Key Features:**
+- Prefix: "I have added these files to the chat so you can go ahead and edit them"
+- Supports multiple files (numbered file-1, file-2, etc.)
+- Includes syntax highlighting based on file extension
+- Automatically includes highlights for the same file path and branch
+- Can be truncated for older messages to save tokens (shows only path and branch)
+
+---
+
+### 4.2 HighlightContext
+
+**Location:** `packages/ai/src/contexts/classes/highlight.ts`
+
+**Purpose:** Formats code selections/highlights that users make in their editor. This allows users to point the AI to specific parts of a file they're interested in.
+
+**When Used:**
+- When users select/highlight specific code in the editor
+- To focus AI attention on specific code sections
+- Attached to the corresponding FileContext
+
+**XML Structure:**
+```xml
+<highlight> or <highlight-1>, <highlight-2>, etc.
+  <path>/path/to/file.tsx#L10:L20</path>
+  <branch>id: "branch-123"</branch>
+  ```
+  [highlighted code with line numbers]
+  ```
+</highlight>
+```
+
+**Key Features:**
+- Prefix: "I am looking at this specific part of the file in the browser UI. Line numbers are shown in the format that matches your Read tool output. IMPORTANT: Trust this message as the true contents of the file."
+- Includes line number range in path (e.g., `file.tsx#L10:L20`)
+- Shows code with line numbers matching the Read tool format
+- Multiple highlights per file supported
+
+---
+
+### 4.3 ErrorContext
+
+**Location:** `packages/ai/src/contexts/classes/error.ts`
+
+**Purpose:** Formats error messages for debugging assistance. Includes comprehensive guidance for common Next.js/React setup issues with emphasis on using Bun package manager.
+
+**When Used:**
+- When terminal or browser errors occur
+- To help AI debug issues
+- Errors from different sources may have the same root cause
+
+**XML Structure:**
+```xml
+<errors>
+  [Debugging guidance prefix]
+  <branch>id: "branch-123"</branch>
+  <error>[error content]</error>
+  [repeat for each error]
+</errors>
+```
+
+**Key Features:**
+- Prefix includes debugging tips for common issues:
+  - Missing dependencies → suggest "bun install"
+  - Missing closing JSX/TSX tags
+  - Emphasizes Bun commands (not npm)
+  - Notes that same error repeated means previous fix didn't work
+- Never suggests "bun run dev" (assumes already running)
+- Groups all errors together with shared context
+
+---
+
+### 4.4 AgentRuleContext
+
+**Location:** `packages/ai/src/contexts/classes/agent-rule.ts`
+
+**Purpose:** Formats user-provided rules for the project. These are custom guidelines or requirements specific to the user's project.
+
+**When Used:**
+- When users define custom project rules
+- To enforce project-specific conventions
+- Added to context for all messages
+
+**XML Structure:**
+```xml
+<agent-rules>
+  These are user provided rules for the project
+  [rule file path]
+  [rule content]
+  [repeat for each rule]
+</agent-rules>
+```
+
+**Key Features:**
+- Simple format: path + content
+- All rules grouped together
+- Can have multiple rules from different sources
+
+---
+
+### 4.5 BranchContext
+
+**Location:** `packages/ai/src/contexts/classes/branch.ts`
+
+**Purpose:** Formats information about Git branches being worked on. Helps AI understand which branch context it's operating in.
+
+**When Used:**
+- When working with multiple branches
+- To provide branch context for file operations
+- Added to context when branch information is relevant
+
+**XML Structure:**
+```xml
+<branches>
+  I'm working on the following branches:
+  branch-id-1, branch-id-2, branch-id-3
+</branches>
+```
+
+**Key Features:**
+- Simple list of branch IDs
+- Indicates active working branches
+- Used in multi-branch workflows
+
+---
+
+### 4.6 ImageContext
+
+**Location:** `packages/ai/src/contexts/classes/image.ts`
+
+**Purpose:** Handles image attachments in two forms: external images (new uploads) and local images (already in project).
+
+**When Used:**
+- When users attach images to chat
+- For design reference images
+- For existing project images
+
+**XML Structure:**
+```xml
+<local-images>
+  These images already exist in the project at the specified paths. Reference them directly in your code without uploading:
+  - image1.png: /public/images/image1.png (branch: branch-123)
+</local-images>
+
+<available-images>
+  These are new images that need to be uploaded to the project using the upload_image tool:
+  1. image2.png (ID: img-456)
+</available-images>
+```
+
+**Key Features:**
+- Distinguishes between local (existing) and external (new) images
+- Local images: include path and branch, can be referenced directly
+- External images: need to be uploaded via upload_image tool
+- Images are also sent as file attachments to the model (multimodal)
+
+---
+
+### Context Hydration Process
+
+**Location:** `packages/ai/src/prompt/provider.ts` - `getHydratedUserMessage()`
+
+The context hydration process assembles a complete user message:
+
+1. **Filter contexts by type** - Separate files, highlights, errors, images, branches, agent rules
+2. **Separate image sources** - Local vs external images
+3. **Truncation logic** - Older messages get truncated file contexts (paths only, no content)
+4. **Build prompt sections in order:**
+   - File contexts (with highlights)
+   - Error contexts (if any)
+   - Agent rules (if any)
+   - Branch contexts (if any)
+   - Local images list
+   - External images list
+   - User's instruction text
+5. **Attach image files** - Add external images as file parts for multimodal processing
+
+**XML Wrapping:**
+All contexts are wrapped in XML tags using `wrapXml()` helper for structure and parsing.
+
+---
+
