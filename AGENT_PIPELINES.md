@@ -316,3 +316,129 @@ User's First Message + Optional Images
 
 ---
 
+## Pipeline #3: ASK Mode (Consultation Pipeline)
+
+**Entry Point:** `createRootAgentStream()` with `ChatType.ASK`
+
+**Purpose:** Provide guidance, explanations, and consultation without making code changes. Educational and advisory mode.
+
+**Model:** Claude Sonnet 4.5 (via OpenRouter)
+
+**System Prompt Composition:**
+```
+<role>
+  [ASK_MODE_SYSTEM_PROMPT - Consultant/advisor instructions]
+</role>
+```
+
+**Available Tools (12 read-only):**
+- `list_files` - List files in directory
+- `read_file` - Read file contents
+- `bash_read` - Read-only bash commands
+- `onlook_instructions` - Get Onlook feature documentation
+- `read_style_guide` - Read project style guide
+- `list_branches` - List Git branches
+- `scrape_url` - Scrape web URLs for content
+- `web_search` - Search the web
+- `glob` - Pattern-based file search
+- `grep` - Code search with regex
+- `typecheck` - Run TypeScript type checking
+- `check_errors` - Check for project errors
+
+**Note:** NO editing tools available (no search_replace_edit, write_file, bash_edit, etc.)
+
+**Context Flow:**
+
+```
+User Question/Request
+       ↓
+[Context Hydration - Same as EDIT mode]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ Build Consultation Message:          │
+   │                                       │
+   │ <context>                             │
+   │   [Files for reference]              │
+   │ </context>                            │
+   │                                       │
+   │ <instruction>                         │
+   │   "How should I structure my state   │
+   │    management for this component?"   │
+   │ </instruction>                        │
+   └──────────────────────────────────────┘
+       ↓
+[Stream to Claude Sonnet 4.5]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ AI Processing (Advisory):            │
+   │                                       │
+   │ 1. Read relevant files               │
+   │ 2. Analyze architecture              │
+   │ 3. Search for patterns (grep)        │
+   │ 4. Provide explanations              │
+   │ 5. Suggest approaches                │
+   │ 6. Explain tradeoffs                 │
+   │                                       │
+   │ Key Tools Used:                       │
+   │  • read_file - Understand code       │
+   │  • grep - Find patterns              │
+   │  • web_search - Get latest info      │
+   │  • scrape_url - Reference docs       │
+   │                                       │
+   │ Response Style:                       │
+   │  • Conversational                     │
+   │  • Educational                        │
+   │  • Small code examples only          │
+   │  • Focuses on understanding          │
+   │  • Suggests EDIT mode for changes    │
+   └──────────────────────────────────────┘
+       ↓
+[Stream Response to User]
+```
+
+**Key Differences from EDIT Mode:**
+
+1. **Different System Prompt:** ASK_MODE_SYSTEM_PROMPT
+   - No SYSTEM_PROMPT or SHELL_PROMPT
+   - Emphasizes consultation role
+   - Explicitly forbids code changes
+
+2. **Limited Tools:** Only 12 read-only tools
+   - Cannot edit files
+   - Cannot run commands that modify state
+   - Can only read and analyze
+
+3. **Expected Behavior:**
+   - Provides guidance and explanations
+   - Shows small illustrative code examples
+   - Explains concepts and best practices
+   - Suggests switching to EDIT mode for implementations
+
+**Typical Flow Example:**
+
+1. **User:** "How should I implement authentication in this app?"
+   - Attaches: `app/layout.tsx`
+
+2. **System builds message:**
+   - File context for reference
+   - Question in instruction tag
+
+3. **AI Response Flow:**
+   - Uses `read_file` to check current auth setup
+   - Uses `grep` to find existing auth patterns
+   - Uses `web_search` for latest Next.js auth best practices
+   - Provides explanation with:
+     - Recommended approach
+     - Pros/cons of different methods
+     - Small code examples
+     - Architectural guidance
+   - Suggests: "Would you like me to help implement this in EDIT mode?"
+
+4. **User receives:**
+   - Detailed explanation
+   - Conceptual guidance
+   - No code changes
+   - Option to switch to EDIT mode
+
+---
+
