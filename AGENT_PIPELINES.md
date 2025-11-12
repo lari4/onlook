@@ -203,3 +203,116 @@ Tool Call Error
 
 ---
 
+## Pipeline #2: CREATE Mode (New Project Creation Pipeline)
+
+**Entry Point:** `createRootAgentStream()` with `ChatType.CREATE`
+
+**Purpose:** Create a new Next.js project from scratch based on user's creative brief and optional design images.
+
+**Model:** GPT-5 (via OpenRouter)
+- Note: Uses GPT-5 instead of Claude for creation tasks
+
+**System Prompt Composition:**
+```
+<role>
+  [SYSTEM_PROMPT - React/Next.js design-engineer instructions]
+</role>
+
+<shell>
+  [SHELL_PROMPT - Bun package manager guidelines]
+</shell>
+
+<create-system-prompt>
+  [CREATE_NEW_PAGE_SYSTEM_PROMPT - Blank slate creation instructions]
+</create-system-prompt>
+```
+
+**Available Tools:** Same as EDIT mode (all 20 tools)
+
+**Context Flow:**
+
+```
+User's First Message + Optional Images
+       ↓
+[Context Hydration]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ Build Creation Message:              │
+   │                                       │
+   │ <available-images>                    │
+   │   [Reference images for design]      │
+   │ </available-images>                   │
+   │                                       │
+   │ <instruction>                         │
+   │   "Create a portfolio website with   │
+   │    dark theme and modern animations" │
+   │ </instruction>                        │
+   │                                       │
+   │ + Image attachments (multimodal)     │
+   └──────────────────────────────────────┘
+       ↓
+[Stream to GPT-5]
+       ↓
+   ┌──────────────────────────────────────┐
+   │ AI Processing:                       │
+   │                                       │
+   │ 1. Analyze user's vision             │
+   │ 2. Infer visual style from prompt    │
+   │ 3. Design page structure             │
+   │ 4. Create component files            │
+   │ 5. Set up styling (Tailwind)        │
+   │ 6. Add any required dependencies     │
+   │                                       │
+   │ Key Tools Used:                       │
+   │  • write_file - Create new files     │
+   │  • bash_edit - Set up project        │
+   │  • upload_image - Add design assets  │
+   │  • terminal_command - Install deps   │
+   └──────────────────────────────────────┘
+       ↓
+[Stream Response to User]
+```
+
+**Key Differences from EDIT Mode:**
+
+1. **Different Model:** GPT-5 instead of Claude Sonnet 4.5
+   - Better at creative interpretation
+   - Handles blank slate scenarios
+
+2. **Additional System Prompt:** CREATE_NEW_PAGE_SYSTEM_PROMPT
+   - Emphasizes inferring distinct style
+   - Focuses on first-time setup
+
+3. **Expected Behavior:**
+   - Starts from blank Next.js project
+   - Creates multiple files at once
+   - Establishes visual design system
+   - Sets up project structure
+
+**Typical Flow Example:**
+
+1. **User:** "Create a minimalist blog with dark mode"
+   - Attaches: screenshot of desired aesthetic
+
+2. **System builds message with:**
+   - Image reference
+   - Creation-specific instructions
+   - Blank slate context
+
+3. **AI Response Flow:**
+   - Analyzes image for style cues
+   - Uses `write_file` to create:
+     - `app/page.tsx` (main blog page)
+     - `app/layout.tsx` (dark theme setup)
+     - `components/BlogPost.tsx`
+     - `components/Header.tsx`
+   - Uses `terminal_command` to add dependencies
+   - Sets up Tailwind dark mode config
+
+4. **User receives:**
+   - Complete project structure
+   - Multiple new files
+   - Setup instructions
+
+---
+
